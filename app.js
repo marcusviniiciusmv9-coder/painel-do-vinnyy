@@ -1,6 +1,6 @@
 "use strict";
 
-const STORAGE_KEY = "vinnyy1";
+const STORAGE_KEY = "vinnyy2";
 const CATEGORIES = [
   { title: "Cofrinho", key: "colocar", icon: "◈" },
   { title: "A receber", key: "receber", icon: "↙" },
@@ -8,40 +8,36 @@ const CATEGORIES = [
   { title: "Gastos", key: "gastos", icon: "◇" },
   { title: "Recuperar", key: "jogos", icon: "↗" }
 ];
-const GOALS = [
-  { label: "Patrimônio", value: 100000000, unit: "10 a 20 anos", currency: true },
-  { label: "Ganho por mês (de)", value: 8000000, unit: "por mês", currency: true },
-  { label: "Ganho por mês (até)", value: 10000000, unit: "por mês", currency: true },
-  { label: "Início da carreira", value: 2026, unit: "", currency: false },
-  { label: "Recuperar (total)", value: 29500, unit: "", currency: true },
-  { label: "Recuperar primeiro", value: 13600, unit: "", currency: true },
-  { label: "Banca", value: 1500, unit: "", currency: true },
-  { label: "Coloquei do bolso na banca", value: 200, unit: "", currency: true }
-];
+
 const TABS = [
   { title: "Visão geral", icon: "⌂" },
+  { title: "Mensal", key: "mensal", icon: "▦" },
   ...CATEGORIES,
-  { title: "Metas", icon: "✧" }
+  { title: "Metas", key: "metas", icon: "✧" },
+  { title: "Agenda", key: "agenda", icon: "□" },
+  { title: "Relatórios", key: "relatorios", icon: "▥" }
 ];
+
 const DEFAULT_DATA = {
-  tenho: 8,
-  moedas: 0.9,
-  colocar: [["A colocar", 1649.36, 0], ["A colocar", 5000, 0], ["A colocar", 98, 0]],
-  receber: [
-    ["Falta (pendente)", 670.74, 0],
-    ["Janeiro", 852.69, 0],
-    ["Fevereiro", 852.69, 0],
-    ["Março", 852.69, 0],
-    ["Abril", 852.69, 0],
-    ["Maio", 852.69, 0],
-    ["Junho", 852.69, 0],
-    ["Julho", 852.69, 0],
-    ["Agosto", 852.69, 0],
-    ["setembro", 852.69, 0]
-  ],
-  dividas: [["Mercado Pago", 53.86, 0], ["Inter", 0, 0], ["Nubank", 516.86, 0], ["Picpay", 18, 0], ["Neon", 26, 0], ["Corta cabelo", 0, 0]],
-  gastos: [["Vinho com amiga", 0, 0], ["Vinho com amiga", 98, 0], ["Vinho com amiga", 0, 0]],
-  jogos: [["Free Fire", 8491.17, 0], ["8 Ball", 52, 0], ["eFootball", 131.7, 0]]
+  tenho: 0,
+  moedas: 0,
+  colocar: [],
+  receber: [],
+  dividas: [],
+  gastos: [],
+  jogos: [],
+  mensal: {
+    receitas: [],
+    fixas: [],
+    variaveis: []
+  },
+  metas: [],
+  agenda: [],
+  banca: {
+    limiteDiario: 0,
+    metaLucro: 0,
+    registros: []
+  }
 };
 
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -62,8 +58,23 @@ function cloneDefaults() {
   return JSON.parse(JSON.stringify(DEFAULT_DATA));
 }
 
+function mergeData(saved) {
+  const base = cloneDefaults();
+  if (!saved || typeof saved !== "object") return base;
+  const merged = { ...base, ...saved };
+  merged.mensal = { ...base.mensal, ...(saved.mensal || {}) };
+  merged.banca = { ...base.banca, ...(saved.banca || {}) };
+  for (const key of CATEGORIES.map((category) => category.key)) {
+    if (!Array.isArray(saved[key])) merged[key] = base[key];
+  }
+  if (!Array.isArray(merged.metas)) merged.metas = base.metas;
+  if (!Array.isArray(merged.agenda)) merged.agenda = base.agenda;
+  if (!Array.isArray(merged.banca.registros)) merged.banca.registros = [];
+  return merged;
+}
+
 function isValidData(value) {
-  if (!value || typeof value !== "object" || !Array.isArray(value.colocar)) return false;
+  if (!value || typeof value !== "object") return false;
   if (!Number.isFinite(Number(value.tenho)) || !Number.isFinite(Number(value.moedas))) return false;
   return CATEGORIES.every(({ key }) =>
     Array.isArray(value[key]) &&
@@ -79,10 +90,12 @@ function isValidData(value) {
 function loadData() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved === null) return cloneDefaults();
+    if (saved === null) {
+      localStorage.removeItem("vinnyy1");
+      return cloneDefaults();
+    }
     const parsed = JSON.parse(saved);
-    if (isValidData(parsed)) return parsed;
-    setStatus("Os dados salvos não estão em um formato reconhecido. Os valores iniciais estão sendo exibidos.", true);
+    if (isValidData(parsed)) return mergeData(parsed);
   } catch (error) {
     setStatus(`Não foi possível ler os dados salvos: ${error.message}`, true);
   }
@@ -90,12 +103,21 @@ function loadData() {
 }
 
 function setStatus(message, isError = false) {
+  if (!elements.status) return;
   elements.status.textContent = message;
   elements.status.classList.toggle("status-message--error", isError);
 }
 
 function categoryTotal(key) {
-  return data[key].reduce((sum, row) => sum + Number(row[1]) - Number(row[2]), 0);
+  return data[key].reduce((sum, row) => {
+    const amount = Math.max(Number(row[1]) || 0, 0);
+    const paid = Math.max(Number(row[2]) || 0, 0);
+    return sum + Math.max(amount - paid, 0);
+  }, 0);
+}
+
+function monthlyTotal(section) {
+  return (data.mensal[section] || []).reduce((sum, row) => sum + Math.max(Number(row[1]) || 0, 0), 0);
 }
 
 function overallTotal() {
@@ -132,8 +154,7 @@ function createPanel(title, icon) {
   const heading = createElement("div", "section-heading");
   const titleGroup = document.createElement("div");
   titleGroup.append(createElement("span", "eyebrow", "PAINEL PESSOAL"));
-  const h2 = createElement("h2", "", title);
-  titleGroup.append(h2);
+  titleGroup.append(createElement("h2", "", title));
   heading.append(titleGroup, createElement("span", "section-heading__icon", icon));
   heading.lastChild.setAttribute("aria-hidden", "true");
   panel.append(heading);
@@ -143,39 +164,138 @@ function createPanel(title, icon) {
 function createMoneyInput(value, label, onChange, className = "field-input") {
   const input = createElement("input", className);
   input.type = "number";
+  input.min = "0";
   input.step = "0.01";
   input.value = String(value);
   input.setAttribute("aria-label", label);
-  input.addEventListener("change", () => {
-    const parsed = Number(input.value);
-    onChange(Number.isFinite(parsed) ? parsed : 0);
-  });
+  input.addEventListener("input", () => onChange(Math.max(Number(input.value) || 0, 0)));
+  input.addEventListener("change", () => onChange(Math.max(Number(input.value) || 0, 0)));
+  return input;
+}
+
+function createTextInput(value, label, onChange, className = "field-input") {
+  const input = createElement("input", className);
+  input.type = "text";
+  input.value = value;
+  input.setAttribute("aria-label", label);
+  input.addEventListener("change", () => onChange(input.value));
   return input;
 }
 
 function renderOverview() {
-  const panel = createPanel("Visão geral", TABS[activeTab].icon);
-  const grid = createElement("div", "summary-grid");
-  const summary = [
-    ["Tudo que tenho", Number(data.tenho) + Number(data.moedas), true],
-    ["Falta receber", categoryTotal("receber")],
-    ["Falta colocar no cofrinho", categoryTotal("colocar")],
-    ["Falta pagar", categoryTotal("dividas")],
-    ["A repor", categoryTotal("gastos")],
-    ["Falta abater (jogos)", categoryTotal("jogos")]
+  const panel = createPanel("Visão geral", "⌂");
+  const receitas = monthlyTotal("receitas");
+  const despesasFixas = monthlyTotal("fixas");
+  const despesasVariaveis = monthlyTotal("variaveis");
+  const despesas = despesasFixas + despesasVariaveis;
+  const saldoDisponivel = Number(data.tenho) + Number(data.moedas);
+  const saldoMensal = receitas - despesas;
+  const saldoGuardado = categoryTotal("colocar");
+  const saldoReceber = categoryTotal("receber");
+  const chartGrid = createElement("div", "overview-charts");
+  const cashFlow = createElement("section", "overview-chart");
+  cashFlow.append(createElement("h3", "", "Fluxo do mês"));
+  const cashFlowValues = [
+    ["Receitas", receitas, "var(--gold)"],
+    ["Despesas fixas", despesasFixas, "#829bc2"],
+    ["Despesas variáveis", despesasVariaveis, "#c79191"]
   ];
-
-  summary.forEach(([label, value, highlight]) => {
-    const card = createElement("div", `summary-card${highlight ? " summary-card--highlight" : ""}`);
-    card.append(
-      createElement("span", "summary-card__label", label),
-      createElement("strong", "summary-card__value", currency.format(value))
+  const cashFlowChart = createElement("div", "bar-chart");
+  const cashFlowMax = Math.max(...cashFlowValues.map((item) => item[1]), 1);
+  cashFlowValues.forEach(([label, value, color]) => {
+    const row = createElement("div", "bar-row");
+    const track = createElement("div", "bar-track");
+    const bar = createElement("span");
+    bar.style.width = `${value > 0 ? Math.max((value / cashFlowMax) * 100, 3) : 0}%`;
+    bar.style.background = color;
+    track.append(bar);
+    row.append(
+      createElement("span", "bar-row__label", label),
+      track,
+      createElement("strong", "bar-row__value", currency.format(value))
     );
+    cashFlowChart.append(row);
+  });
+  cashFlow.append(cashFlowChart);
+  if (cashFlowValues.every(([, value]) => value === 0)) {
+    cashFlow.append(createElement("p", "muted chart-empty", "Adicione receitas e despesas para preencher o gráfico."));
+  } else {
+    cashFlow.append(createElement("p", "muted chart-caption", `Saldo do mês: ${currency.format(saldoMensal)}`));
+  }
+
+  const composition = createElement("section", "overview-chart");
+  composition.append(createElement("h3", "", "Composição do patrimônio"));
+  const assets = [
+    ["Disponível", saldoDisponivel, "var(--gold)"],
+    ["No cofrinho", saldoGuardado, "#829bc2"],
+    ["A receber", saldoReceber, "#7fa98c"]
+  ];
+  const assetTotal = assets.reduce((sum, [, value]) => sum + value, 0);
+  const donut = createElement("div", "asset-donut");
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 100 100");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", `Composição do patrimônio: ${assets.map(([label, value]) => `${label}, ${currency.format(value)}`).join("; ")}`);
+  const circumference = 2 * Math.PI * 39;
+  const track = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  track.setAttribute("cx", "50");
+  track.setAttribute("cy", "50");
+  track.setAttribute("r", "39");
+  track.setAttribute("fill", "none");
+  track.setAttribute("stroke", "var(--line)");
+  track.setAttribute("stroke-width", "12");
+  svg.append(track);
+  let offset = 0;
+  assets.forEach(([, value, color]) => {
+    if (assetTotal === 0 || value <= 0) return;
+    const segment = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    const length = (value / assetTotal) * circumference;
+    segment.setAttribute("cx", "50");
+    segment.setAttribute("cy", "50");
+    segment.setAttribute("r", "39");
+    segment.setAttribute("fill", "none");
+    segment.setAttribute("stroke", color);
+    segment.setAttribute("stroke-width", "12");
+    segment.setAttribute("stroke-dasharray", `${length} ${circumference - length}`);
+    segment.setAttribute("stroke-dashoffset", String(-offset));
+    segment.setAttribute("transform", "rotate(-90 50 50)");
+    svg.append(segment);
+    offset += length;
+  });
+  const donutTotal = createElement("strong", "asset-donut__total", currency.format(assetTotal));
+  donut.append(svg, donutTotal);
+  const legend = createElement("div", "asset-legend");
+  assets.forEach(([label, value, color]) => {
+    const item = createElement("div", "asset-legend__item");
+    const marker = createElement("span", "asset-legend__marker");
+    marker.style.background = color;
+    item.append(marker, createElement("span", "asset-legend__label", label), createElement("strong", "", currency.format(value)));
+    legend.append(item);
+  });
+  composition.append(donut, legend);
+  chartGrid.append(cashFlow, composition);
+
+  const summaries = [
+    ["A receber", saldoReceber],
+    ["Dívidas restantes", categoryTotal("dividas")],
+    ["No cofrinho", saldoGuardado],
+    ["Resultado da banca", data.banca.registros.reduce((sum, row) => sum + Number(row.resultado || 0), 0)]
+  ];
+  const grid = createElement("div", "summary-grid");
+  summaries.forEach(([label, value, highlight]) => {
+    const card = createElement("div", `summary-card${highlight ? " summary-card--highlight" : ""}`);
+    card.append(createElement("span", "summary-card__label", label), createElement("strong", "summary-card__value", currency.format(value)));
     grid.append(card);
   });
-  panel.append(grid);
-
+  const accountCard = createElement("div", "account-card");
+  const accountHeading = createElement("div", "account-card__heading");
+  accountHeading.append(
+    createElement("span", "eyebrow", "CONTA PRINCIPAL"),
+    createElement("span", "account-card__label", "Saldo disponível"),
+    createElement("strong", "account-card__balance", currency.format(saldoDisponivel))
+  );
   const balances = createElement("div", "balance-fields");
+  balances.classList.add("account-card__fields");
   [["tenho", "Tenho"], ["moedas", "Tenho em moedas"]].forEach(([key, label]) => {
     const field = createElement("label", "field-label", label);
     field.append(createMoneyInput(data[key], label, (value) => {
@@ -185,11 +305,73 @@ function renderOverview() {
     }));
     balances.append(field);
   });
-  panel.append(balances);
+  accountCard.append(accountHeading, balances);
+  panel.append(accountCard, grid, chartGrid);
+
+  const upcoming = data.agenda
+    .filter((item) => item.data && !item.concluido)
+    .sort((a, b) => a.data.localeCompare(b.data))
+    .slice(0, 5);
+  if (upcoming.length) {
+    const agenda = createElement("div", "notice-list");
+    agenda.append(createElement("h3", "", "Próximos compromissos"));
+    upcoming.forEach((item) => agenda.append(createElement("div", "notice-item", `${item.data.split("-").reverse().join("/")} — ${item.titulo}`)));
+    panel.append(agenda);
+  }
   elements.content.replaceChildren(panel);
 }
 
-function updateRow(key, index, field, value) {
+function renderMonthly() {
+  const panel = createPanel("Controle mensal", "▦");
+  const grid = createElement("div", "monthly-grid");
+  const sections = [
+    ["receitas", "Receitas", "button--primary"],
+    ["fixas", "Despesas fixas", "button--quiet"],
+    ["variaveis", "Despesas variáveis", "button--quiet"]
+  ];
+  sections.forEach(([key, title, buttonStyle]) => {
+    const card = createElement("section", "monthly-card");
+    card.append(createElement("h3", "", title));
+    data.mensal[key].forEach((row, index) => {
+      const line = createElement("div", "form-row");
+      line.append(
+        createTextInput(row[0], `${title}: nome`, (value) => {
+          data.mensal[key][index][0] = value;
+          saveData();
+        }),
+        createMoneyInput(row[1], `${title}: valor`, (value) => {
+          data.mensal[key][index][1] = value;
+          saveData();
+          render();
+        })
+      );
+      card.append(line);
+    });
+    const add = createElement("button", `button ${buttonStyle}`, "+ Adicionar");
+    add.type = "button";
+    add.addEventListener("click", () => {
+      data.mensal[key].push(["Novo item", 0]);
+      saveData();
+      render();
+    });
+    card.append(add);
+    grid.append(card);
+  });
+  panel.append(grid);
+
+  const receitas = monthlyTotal("receitas");
+  const despesas = monthlyTotal("fixas") + monthlyTotal("variaveis");
+  const balance = createElement("div", "balance-strip");
+  balance.append(
+    createElement("div", "", `Receitas: ${currency.format(receitas)}`),
+    createElement("div", "", `Despesas: ${currency.format(despesas)}`),
+    createElement("strong", "balance-strip__result", `Saldo: ${currency.format(receitas - despesas)}`)
+  );
+  panel.append(balance);
+  elements.content.replaceChildren(panel);
+}
+
+function updateCategoryRow(key, index, field, value) {
   data[key][index][field] = value;
   saveData();
   if (field !== 0) render();
@@ -198,28 +380,23 @@ function updateRow(key, index, field, value) {
 function renderCategory(tab) {
   const panel = createPanel(tab.title, tab.icon);
   const total = createElement("p", "category-total", currency.format(categoryTotal(tab.key)));
-  total.setAttribute("aria-live", "polite");
   panel.append(total);
-
   const list = createElement("div", "item-list");
-  list.setAttribute("role", "list");
   const head = createElement("div", "item-head");
-  head.setAttribute("aria-hidden", "true");
   ["Item", "Valor", "Abatido", ""].forEach((label) => head.append(createElement("span", "", label)));
   list.append(head);
 
   data[tab.key].forEach((row, index) => {
     const item = createElement("div", "item-row");
-    item.setAttribute("role", "listitem");
-
-    const name = createElement("input", "item-input item-input--name");
-    name.type = "text";
-    name.value = row[0];
-    name.setAttribute("aria-label", `Nome do item ${index + 1}`);
-    name.addEventListener("change", () => updateRow(tab.key, index, 0, name.value));
-
-    const amount = createMoneyInput(row[1], `Valor de ${row[0]}`, (value) => updateRow(tab.key, index, 1, value), "item-input item-input--number");
-    const paid = createMoneyInput(row[2], `Abatido de ${row[0]}`, (value) => updateRow(tab.key, index, 2, value), "item-input item-input--number");
+    item.append(
+      createTextInput(row[0], `Nome de ${tab.title}`, (value) => updateCategoryRow(tab.key, index, 0, value), "item-input item-input--name"),
+      createMoneyInput(row[1], `Valor de ${row[0]}`, (value) => {
+        const amount = Math.max(value, 0);
+        row[2] = Math.min(row[2], amount);
+        updateCategoryRow(tab.key, index, 1, amount);
+      }, "item-input item-input--number"),
+      createMoneyInput(row[2], `Abatido de ${row[0]}`, (value) => updateCategoryRow(tab.key, index, 2, Math.min(value, row[1])), "item-input item-input--number")
+    );
     const remove = createElement("button", "icon-button", "×");
     remove.type = "button";
     remove.setAttribute("aria-label", `Excluir ${row[0]}`);
@@ -229,11 +406,9 @@ function renderCategory(tab) {
       saveData();
       render();
     });
-
-    item.append(name, amount, paid, remove);
+    item.append(remove);
     list.append(item);
   });
-
   panel.append(list);
   const add = createElement("button", "button button--quiet add-button", "+ Novo item");
   add.type = "button";
@@ -241,27 +416,245 @@ function renderCategory(tab) {
     data[tab.key].push(["Novo item", 0, 0]);
     saveData();
     render();
-    const inputs = elements.content.querySelectorAll(".item-input--name");
-    inputs[inputs.length - 1].focus();
   });
   panel.append(add);
   elements.content.replaceChildren(panel);
 }
 
 function renderGoals() {
-  const panel = createPanel("Metas", TABS[activeTab].icon);
-  const grid = createElement("div", "goal-grid");
-  GOALS.forEach((goal) => {
-    const card = createElement("div", "goal-card");
-    const value = goal.currency ? currency.format(goal.value) : String(goal.value);
-    card.append(
-      createElement("span", "goal-card__label", goal.label),
-      createElement("strong", "goal-card__value", [value, goal.unit].filter(Boolean).join(" "))
-    );
+  const panel = createPanel("Metas financeiras", "✧");
+  const grid = createElement("div", "goal-editor-grid");
+  data.metas.forEach((meta, index) => {
+    const card = createElement("article", "goal-editor");
+    card.append(createElement("h3", "", meta.nome));
+    const progress = meta.alvo > 0 ? Math.min((meta.guardado / meta.alvo) * 100, 100) : 0;
+    card.append(createElement("div", "progress-label", `${currency.format(meta.guardado)} de ${currency.format(meta.alvo)} · ${progress.toFixed(0)}%`));
+    const bar = createElement("div", "progress-bar");
+    bar.append(createElement("span", "", ""));
+    bar.firstChild.style.width = `${progress}%`;
+    card.append(bar);
+
+    const fields = createElement("div", "form-grid");
+    const name = createTextInput(meta.nome, "Nome da meta", (value) => {
+      meta.nome = value;
+      saveData();
+      render();
+    });
+    const target = createMoneyInput(meta.alvo, "Valor alvo", (value) => {
+      meta.alvo = value;
+      saveData();
+      render();
+    });
+    const saved = createMoneyInput(meta.guardado, "Valor guardado", (value) => {
+      meta.guardado = value;
+      saveData();
+      render();
+    });
+    fields.append(name, target, saved);
+    card.append(fields);
+
+    const remove = createElement("button", "button button--quiet", "Excluir meta");
+    remove.type = "button";
+    remove.addEventListener("click", () => {
+      if (!window.confirm(`Excluir "${meta.nome}"?`)) return;
+      data.metas.splice(index, 1);
+      saveData();
+      render();
+    });
+    card.append(remove);
     grid.append(card);
   });
   panel.append(grid);
+  const add = createElement("button", "button button--primary add-button", "+ Nova meta");
+  add.type = "button";
+  add.addEventListener("click", () => {
+    data.metas.push({ nome: "Nova meta", alvo: 0, guardado: 0, prazo: "" });
+    saveData();
+    render();
+  });
+  panel.append(add);
   elements.content.replaceChildren(panel);
+}
+
+function renderAgenda() {
+  const panel = createPanel("Agenda financeira", "□");
+  const list = createElement("div", "agenda-list");
+  data.agenda.forEach((item, index) => {
+    const row = createElement("div", `agenda-row${item.concluido ? " agenda-row--done" : ""}`);
+    const check = createElement("input", "agenda-check");
+    check.type = "checkbox";
+    check.checked = item.concluido;
+    check.setAttribute("aria-label", `Concluir ${item.titulo}`);
+    check.addEventListener("change", () => {
+      item.concluido = check.checked;
+      saveData();
+      render();
+    });
+    const title = createTextInput(item.titulo, "Título da tarefa", (value) => {
+      item.titulo = value;
+      saveData();
+    }, "item-input agenda-title");
+    const date = createElement("input", "field-input agenda-date");
+    date.type = "date";
+    date.value = item.data || "";
+    date.setAttribute("aria-label", "Data da tarefa");
+    date.addEventListener("change", () => {
+      item.data = date.value;
+      saveData();
+      render();
+    });
+    const remove = createElement("button", "icon-button", "×");
+    remove.type = "button";
+    remove.setAttribute("aria-label", `Excluir ${item.titulo}`);
+    remove.addEventListener("click", () => {
+      data.agenda.splice(index, 1);
+      saveData();
+      render();
+    });
+    row.append(check, title, date, remove);
+    list.append(row);
+  });
+  panel.append(list);
+  const add = createElement("button", "button button--quiet add-button", "+ Novo compromisso");
+  add.type = "button";
+  add.addEventListener("click", () => {
+    data.agenda.push({ titulo: "Novo compromisso", data: "", concluido: false, tipo: "Financeiro" });
+    saveData();
+    render();
+  });
+  panel.append(add);
+  elements.content.replaceChildren(panel);
+}
+
+function renderBank() {
+  const panel = createPanel("Controle da banca", "↗");
+  const settings = createElement("div", "balance-fields");
+  [
+    ["limiteDiario", "Limite diário de perda"],
+    ["metaLucro", "Meta de lucro"]
+  ].forEach(([key, label]) => {
+    const field = createElement("label", "field-label", label);
+    field.append(createMoneyInput(data.banca[key], label, (value) => {
+      data.banca[key] = value;
+      saveData();
+      render();
+    }));
+    settings.append(field);
+  });
+  panel.append(settings);
+
+  const result = data.banca.registros.reduce((sum, row) => sum + Number(row.resultado || 0), 0);
+  panel.append(createElement("p", "category-total", `Resultado: ${currency.format(result)}`));
+  const list = createElement("div", "bank-list");
+  data.banca.registros.forEach((row, index) => {
+    const card = createElement("div", "bank-row");
+    card.append(
+      createTextInput(row.jogo || "Jogo", "Jogo", (value) => {
+        row.jogo = value;
+        saveData();
+      }, "item-input"),
+      createMoneyInput(row.aposta || 0, "Aposta", (value) => {
+        row.aposta = value;
+        saveData();
+        render();
+      }, "item-input item-input--number"),
+      createMoneyInput(row.resultado || 0, "Resultado", (value) => {
+        row.resultado = value;
+        saveData();
+        render();
+      }, "item-input item-input--number")
+    );
+    const remove = createElement("button", "icon-button", "×");
+    remove.type = "button";
+    remove.addEventListener("click", () => {
+      data.banca.registros.splice(index, 1);
+      saveData();
+      render();
+    });
+    card.append(remove);
+    list.append(card);
+  });
+  panel.append(list);
+  const add = createElement("button", "button button--quiet add-button", "+ Registrar resultado");
+  add.type = "button";
+  add.addEventListener("click", () => {
+    data.banca.registros.push({ jogo: "Novo jogo", aposta: 0, resultado: 0 });
+    saveData();
+    render();
+  });
+  panel.append(add);
+  elements.content.replaceChildren(panel);
+}
+
+function renderReports() {
+  const panel = createPanel("Relatórios", "▥");
+  const receitas = monthlyTotal("receitas");
+  const fixas = monthlyTotal("fixas");
+  const variaveis = monthlyTotal("variaveis");
+  const receber = categoryTotal("receber");
+  const dividas = categoryTotal("dividas");
+  const values = [
+    ["Receitas", receitas, "var(--gold)"],
+    ["Fixas", fixas, "#829bc2"],
+    ["Variáveis", variaveis, "#c79191"],
+    ["A receber", receber, "#7fa98c"],
+    ["Dívidas", dividas, "#e1a064"]
+  ];
+  const chart = createElement("div", "bar-chart");
+  const max = Math.max(...values.map((item) => item[1]), 1);
+  values.forEach(([label, value, color]) => {
+    const row = createElement("div", "bar-row");
+    row.append(
+      createElement("span", "bar-row__label", label),
+      createElement("div", "bar-track"),
+      createElement("strong", "bar-row__value", currency.format(value))
+    );
+    row.children[1].append(createElement("span", "", ""));
+    row.children[1].firstChild.style.width = `${Math.max((value / max) * 100, value > 0 ? 3 : 0)}%`;
+    row.children[1].firstChild.style.background = color;
+    chart.append(row);
+  });
+  panel.append(chart);
+
+  const patrimonio = Number(data.tenho) + Number(data.moedas) + categoryTotal("colocar") - categoryTotal("dividas");
+  const insights = createElement("div", "summary-grid");
+  [
+    ["Patrimônio estimado", patrimonio],
+    ["Saldo mensal", receitas - fixas - variaveis],
+    ["Cobertura das metas", data.metas.reduce((sum, meta) => sum + meta.guardado, 0)],
+    ["Resultado da banca", data.banca.registros.reduce((sum, row) => sum + Number(row.resultado || 0), 0)]
+  ].forEach(([label, value]) => {
+    const card = createElement("div", "summary-card");
+    card.append(createElement("span", "summary-card__label", label), createElement("strong", "summary-card__value", currency.format(value)));
+    insights.append(card);
+  });
+  panel.append(insights);
+  const exportButton = createElement("button", "button button--quiet add-button", "Exportar relatório CSV");
+  exportButton.type = "button";
+  exportButton.addEventListener("click", exportReport);
+  panel.append(exportButton);
+  elements.content.replaceChildren(panel);
+}
+
+function exportReport() {
+  const rows = [
+    ["Categoria", "Valor"],
+    ["Receitas", monthlyTotal("receitas")],
+    ["Despesas fixas", monthlyTotal("fixas")],
+    ["Despesas variáveis", monthlyTotal("variaveis")],
+    ["A receber", categoryTotal("receber")],
+    ["Dívidas", categoryTotal("dividas")],
+    ["Banca", data.banca.registros.reduce((sum, row) => sum + Number(row.resultado || 0), 0)]
+  ];
+  const csv = rows.map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(";")).join("\n");
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "relatorio-painel-vinny.csv";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setStatus("Relatório exportado.");
 }
 
 function renderTabs() {
@@ -277,23 +670,10 @@ function renderTabs() {
         activeTab = index;
         render();
       });
-      button.addEventListener("keydown", (event) => {
-        let nextIndex = index;
-        if (event.key === "ArrowRight") nextIndex = (index + 1) % TABS.length;
-        else if (event.key === "ArrowLeft") nextIndex = (index - 1 + TABS.length) % TABS.length;
-        else if (event.key === "Home") nextIndex = 0;
-        else if (event.key === "End") nextIndex = TABS.length - 1;
-        else return;
-        event.preventDefault();
-        activeTab = nextIndex;
-        render();
-        elements.tabs.children[nextIndex].focus();
-      });
       fragment.append(button);
     });
     elements.tabs.append(fragment);
   }
-
   Array.from(elements.tabs.children).forEach((button, index) => {
     button.setAttribute("aria-selected", String(index === activeTab));
     button.tabIndex = index === activeTab ? 0 : -1;
@@ -302,48 +682,34 @@ function renderTabs() {
 
 function render() {
   renderTabs();
-  const selectedTab = elements.tabs.querySelector('[aria-selected="true"]');
-  elements.content.setAttribute("aria-labelledby", selectedTab.id);
-  if (activeTab === 0) {
-    renderOverview();
-  } else if (activeTab === TABS.length - 1) {
-    renderGoals();
-  } else {
-    renderCategory(TABS[activeTab]);
-  }
+  const tab = TABS[activeTab];
+  elements.content.setAttribute("aria-labelledby", `tab-${activeTab}`);
+  if (activeTab === 0) renderOverview();
+  else if (tab.key === "mensal") renderMonthly();
+  else if (tab.key === "metas") renderGoals();
+  else if (tab.key === "agenda") renderAgenda();
+  else if (tab.key === "relatorios") renderReports();
+  else if (tab.title === "Recuperar") renderBank();
+  else renderCategory(tab);
   updateTotals();
 }
 
-function isValidBackup(value) {
-  return isValidData(value);
-}
-
 function saveBackup() {
-  let url;
-  try {
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-    url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "backup-painel-do-vinny.json";
-    document.body.append(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setStatus("Backup salvo. Guarde o arquivo em local seguro.");
-  } catch (error) {
-    if (url) URL.revokeObjectURL(url);
-    setStatus(`Não foi possível salvar o backup: ${error.message}`, true);
-  }
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "backup-painel-do-vinny.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setStatus("Backup salvo. Guarde o arquivo em local seguro.");
 }
 
 async function restoreBackup(file) {
   try {
     const parsed = JSON.parse(await file.text());
-    if (!isValidBackup(parsed)) {
-      throw new Error("A estrutura do arquivo não corresponde a um backup válido.");
-    }
-    data = parsed;
+    if (!isValidData(parsed)) throw new Error("A estrutura do arquivo não corresponde a um backup válido.");
+    data = mergeData(parsed);
     if (saveData()) {
       render();
       setStatus("Backup restaurado.");
@@ -365,13 +731,11 @@ elements.backupFile.addEventListener("change", () => {
 elements.entry.addEventListener("click", () => {
   elements.entry.classList.add("is-opening");
   const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 950;
-  window.setTimeout(() => elements.entry.remove(), delay);
+  setTimeout(() => elements.entry.remove(), delay);
 });
 
 render();
 
 if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
-  navigator.serviceWorker.register("./sw.js").catch((error) => {
-    setStatus(`Não foi possível ativar o modo offline: ${error.message}`, true);
-  });
+  navigator.serviceWorker.register("./sw.js").catch((error) => setStatus(`Não foi possível ativar o modo offline: ${error.message}`, true));
 }

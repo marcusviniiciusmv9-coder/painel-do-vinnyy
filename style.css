@@ -186,6 +186,52 @@ h2 {
   gap: 10px;
 }
 
+.account-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 1fr);
+  gap: 24px;
+  margin-bottom: 14px;
+  padding: clamp(18px, 3vw, 26px);
+  border: 1px solid #354a55;
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 85% 0, rgb(127 169 140 / 15%), transparent 48%),
+    linear-gradient(135deg, #172b36, #111925 74%);
+}
+
+.account-card__heading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 7px;
+}
+
+.account-card__label {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.account-card__balance {
+  color: var(--gold-bright);
+  font-size: clamp(25px, 5vw, 36px);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+
+.account-card__fields {
+  align-self: center;
+  margin: 0;
+  padding: 0 0 0 20px;
+  border: 0;
+  border-left: 1px solid rgb(160 169 181 / 20%);
+}
+
+.account-card__fields .field-input {
+  background: rgb(8 15 23 / 55%);
+}
+
 .summary-card,
 .goal-card {
   min-width: 0;
@@ -348,6 +394,263 @@ h2 {
 
 .add-button {
   margin-top: 14px;
+}
+
+.monthly-grid,
+.goal-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.monthly-card,
+.goal-editor,
+.agenda-row,
+.bank-row,
+.notice-item {
+  border: 1px solid rgb(160 169 181 / 12%);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 2%);
+}
+
+.monthly-card,
+.goal-editor {
+  min-width: 0;
+  padding: 14px;
+}
+
+.monthly-card h3,
+.goal-editor h3,
+.notice-list h3 {
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px;
+  gap: 7px;
+  margin-bottom: 7px;
+}
+
+.balance-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.balance-strip__result {
+  color: var(--gold-bright);
+  text-align: right;
+}
+
+.goal-editor-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.progress-label {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.progress-bar,
+.bar-track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #0b111a;
+}
+
+.progress-bar {
+  margin: 9px 0 14px;
+}
+
+.progress-bar span,
+.bar-track span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #b6924c, var(--gold-bright));
+  transition: width 220ms ease;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+
+.agenda-list,
+.bank-list,
+.notice-list {
+  display: grid;
+  gap: 8px;
+}
+
+.agenda-row,
+.bank-row {
+  display: grid;
+  grid-template-columns: 22px minmax(120px, 1fr) 150px 36px;
+  align-items: center;
+  gap: 9px;
+  padding: 8px;
+}
+
+.agenda-row--done .agenda-title {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.agenda-check {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--gold);
+}
+
+.agenda-date {
+  min-width: 0;
+}
+
+.bank-row {
+  grid-template-columns: minmax(100px, 1fr) 120px 120px 36px;
+}
+
+.notice-list {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.notice-item {
+  padding: 10px 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.bar-chart {
+  display: grid;
+  gap: 13px;
+  margin-bottom: 22px;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 120px 1fr 130px;
+  align-items: center;
+  gap: 12px;
+}
+
+.bar-row__label,
+.bar-row__value {
+  font-size: 12px;
+}
+
+.bar-row__value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar-track {
+  height: 11px;
+}
+
+.overview-charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(250px, 0.8fr);
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.overview-chart {
+  min-width: 0;
+  margin: 0;
+  padding: 17px;
+  border: 1px solid rgb(160 169 181 / 12%);
+  border-radius: 13px;
+  background: rgb(255 255 255 / 2%);
+  box-shadow: none;
+}
+
+.overview-chart h3 {
+  margin: 0 0 18px;
+  font-size: 14px;
+}
+
+.overview-chart .bar-chart {
+  margin: 0;
+}
+
+.overview-chart .bar-row {
+  grid-template-columns: minmax(82px, 0.8fr) minmax(45px, 1fr) minmax(95px, auto);
+  gap: 9px;
+}
+
+.overview-chart .bar-row__value {
+  white-space: nowrap;
+}
+
+.chart-empty,
+.chart-caption {
+  margin: 14px 0 0;
+}
+
+.asset-donut {
+  position: relative;
+  width: min(100%, 160px);
+  margin: 0 auto 18px;
+  aspect-ratio: 1;
+}
+
+.asset-donut svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.asset-donut__total {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.asset-legend {
+  display: grid;
+  gap: 9px;
+}
+
+.asset-legend__item {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.asset-legend__marker {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.asset-legend__label {
+  color: var(--muted);
+}
+
+.asset-legend__item strong {
+  font-variant-numeric: tabular-nums;
 }
 
 .backup-panel {
@@ -545,6 +848,68 @@ h2 {
     font-size: 13px;
   }
 
+  .monthly-grid,
+  .goal-editor-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .account-card,
+  .overview-charts {
+    grid-template-columns: 1fr;
+  }
+
+  .account-card__fields {
+    padding: 16px 0 0;
+    border-top: 1px solid rgb(160 169 181 / 20%);
+    border-left: 0;
+  }
+
+  .overview-chart .bar-row {
+    grid-template-columns: 90px minmax(0, 1fr);
+  }
+
+  .overview-chart .bar-row__value {
+    grid-column: 2;
+  }
+
+  .form-row {
+    grid-template-columns: minmax(0, 1fr) 96px;
+  }
+
+  .balance-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .balance-strip__result {
+    text-align: left;
+  }
+
+  .agenda-row,
+  .bank-row {
+    grid-template-columns: 22px minmax(80px, 1fr) 36px;
+  }
+
+  .agenda-date {
+    grid-column: 2;
+  }
+
+  .agenda-row .icon-button,
+  .bank-row .icon-button {
+    grid-column: 3;
+  }
+
+  .bank-row {
+    grid-template-columns: minmax(80px, 1fr) 96px 96px 32px;
+  }
+
+  .bar-row {
+    grid-template-columns: 90px 1fr;
+  }
+
+  .bar-row__value {
+    grid-column: 2;
+  }
+
   .icon-button {
     width: 32px;
     height: 36px;
@@ -566,6 +931,15 @@ h2 {
   .item-input {
     padding-inline: 4px;
     font-size: 14px;
+  }
+
+  .bank-row {
+    grid-template-columns: minmax(70px, 1fr) 82px 82px 32px;
+    gap: 4px;
+  }
+
+  .form-row {
+    grid-template-columns: minmax(0, 1fr) 82px;
   }
 
   .footer {
