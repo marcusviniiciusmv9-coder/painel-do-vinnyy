@@ -161,15 +161,35 @@ function createPanel(title, icon) {
   return panel;
 }
 
+function parseMoneyInput(rawValue) {
+  let value = String(rawValue).trim().replace(/R\$|\s|\u00a0/gi, "");
+  if (!value) return 0;
+
+  if (value.includes(",")) {
+    value = value.replace(/\./g, "").replace(",", ".");
+  } else if (/^\d{1,3}(?:\.\d{3})+$/.test(value)) {
+    value = value.replace(/\./g, "");
+  }
+
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? Math.max(parsed, 0) : 0;
+}
+
 function createMoneyInput(value, label, onChange, className = "field-input") {
   const input = createElement("input", className);
-  input.type = "number";
-  input.min = "0";
-  input.step = "0.01";
-  input.value = String(value);
+  input.type = "text";
+  input.inputMode = "decimal";
+  input.value = value === 0 ? "0" : String(value).replace(".", ",");
   input.setAttribute("aria-label", label);
-  input.addEventListener("input", () => onChange(Math.max(Number(input.value) || 0, 0)));
-  input.addEventListener("change", () => onChange(Math.max(Number(input.value) || 0, 0)));
+  input.setAttribute("placeholder", "0,00");
+
+  const commit = () => {
+    const parsed = parseMoneyInput(input.value);
+    input.value = String(parsed).replace(".", ",");
+    onChange(parsed);
+  };
+
+  input.addEventListener("change", commit);
   return input;
 }
 
@@ -256,10 +276,14 @@ function renderOverview() {
     segment.setAttribute("fill", "none");
     segment.setAttribute("stroke", color);
     segment.setAttribute("stroke-width", "12");
-    segment.setAttribute("stroke-dasharray", `${length} ${circumference - length}`);
+    segment.setAttribute("class", "asset-segment");
+    segment.setAttribute("stroke-dasharray", `0 ${circumference}`);
     segment.setAttribute("stroke-dashoffset", String(-offset));
     segment.setAttribute("transform", "rotate(-90 50 50)");
     svg.append(segment);
+    requestAnimationFrame(() => {
+      segment.setAttribute("stroke-dasharray", `${length} ${circumference - length}`);
+    });
     offset += length;
   });
   const donutTotal = createElement("strong", "asset-donut__total", currency.format(assetTotal));
@@ -360,7 +384,27 @@ function renderMonthly() {
   panel.append(grid);
 
   const receitas = monthlyTotal("receitas");
-  const despesas = monthlyTotal("fixas") + monthlyTotal("variaveis");
+  const despesasFixas = monthlyTotal("fixas");
+  const despesasVariaveis = monthlyTotal("variaveis");
+  const despesas = despesasFixas + despesasVariaveis;
+  const monthlyChart = createElement("div", "monthly-overview");
+  [["Receitas", receitas, "var(--gold)"], ["Fixas", despesasFixas, "#829bc2"], ["Variáveis", despesasVariaveis, "#c79191"]].forEach(([label, value, color]) => {
+    const card = createElement("div", "monthly-overview__item");
+    const heading = createElement("div", "monthly-overview__heading");
+    heading.append(createElement("span", "", label), createElement("strong", "", currency.format(value)));
+    const track = createElement("div", "monthly-overview__track");
+    const fill = createElement("span", "");
+    fill.style.background = color;
+    track.append(fill);
+    card.append(heading, track);
+    monthlyChart.append(card);
+    const max = Math.max(receitas, despesasFixas, despesasVariaveis, 1);
+    requestAnimationFrame(() => {
+      fill.style.width = `${value > 0 ? Math.max((value / max) * 100, 5) : 0}%`;
+    });
+  });
+  panel.append(monthlyChart);
+
   const balance = createElement("div", "balance-strip");
   balance.append(
     createElement("div", "", `Receitas: ${currency.format(receitas)}`),
